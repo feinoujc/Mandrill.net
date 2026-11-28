@@ -64,13 +64,16 @@ namespace Mandrill.Serialization
             writer.WriteStartObject();
             writer.WriteString("name", value.Name);
             writer.WritePropertyName("content");
-            if (value.Content == null)
+            // Content is dynamic: read it as object so the null check and Serialize call bind statically. A dynamic
+            // `== null` throws for structs without an equality operator, such as the JsonElement that Read produces.
+            object content = value.Content;
+            if (content is null)
             {
                 writer.WriteNullValue();
             }
             else
             {
-                JsonSerializer.Serialize(writer, value.Content, _contentOptions);
+                JsonSerializer.Serialize(writer, content, content.GetType(), _contentOptions);
             }
             writer.WriteEndObject();
         }

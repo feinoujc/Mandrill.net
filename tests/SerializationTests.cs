@@ -138,6 +138,29 @@ namespace Tests
             Assert.Equal(JsonValueKind.Null, result.ValueKind);
         }
 
+        [Theory]
+        [InlineData("\"text\"")]
+        [InlineData("true")]
+        [InlineData("false")]
+        [InlineData("42")]
+        [InlineData("4.5")]
+        [InlineData("null")]
+        [InlineData("[\"a\",\"b\"]")]
+        [InlineData("{\"sku\":\"apples\",\"unit_price\":0.2}")]
+        public void Can_round_trip_merge_var_content(string contentJson)
+        {
+            var message = new MandrillMessage();
+            message.AddGlobalMergeVars("global", JsonSerializer.Deserialize<object>(contentJson));
+            message.AddRcptMergeVars("a@example.com", "rcpt", JsonSerializer.Deserialize<object>(contentJson));
+
+            // Content read back by the library is a JsonElement for anything but strings and null; it must write again.
+            var roundTripped = MandrillSerializer<MandrillMessage>.Deserialize(MandrillSerializer<MandrillMessage>.Serialize(message));
+            var json = Serialize(roundTripped);
+
+            Assert.Equal(contentJson, json.GetProperty("global_merge_vars")[0].GetProperty("content").GetRawText());
+            Assert.Equal(contentJson, json.GetProperty("merge_vars")[0].GetProperty("vars")[0].GetProperty("content").GetRawText());
+        }
+
         [Fact]
         public void Can_set_property_name_by_convention()
         {
