@@ -7,7 +7,7 @@
     <UserSecretsId>a7a8e3f9-c2d1-4b5e-9f0a-3d6c8e2b1a7f</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="xunit.v3" Version="4.0.3" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
     <PackageReference Include="coverlet.MTP" Version="10.1.1" />
     <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" Version="2.5.3" />
     <PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" Version="10.0.14" />
