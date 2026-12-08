@@ -1,9 +1,11 @@
 using System;
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using Mandrill.Model;
 
 namespace Mandrill.Serialization
 {
@@ -20,6 +22,43 @@ namespace Mandrill.Serialization
             };
             opts.Converters.Add(new UnixDateTimeConverter());
             opts.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower, allowIntegerValues: false));
+            return opts;
+        }
+
+        private static readonly ConcurrentDictionary<MandrillInboundParseOptions, JsonSerializerOptions> InboundOptions = new();
+
+        internal static JsonSerializerOptions ForInbound(MandrillInboundParseOptions parseOptions)
+            => InboundOptions.GetOrAdd(parseOptions, CreateInbound);
+
+        private static JsonSerializerOptions CreateInbound(MandrillInboundParseOptions parseOptions)
+        {
+            var opts = Create();
+            opts.TypeInfoResolver = opts.TypeInfoResolver!.WithAddedModifier(typeInfo =>
+            {
+                if (typeInfo.Type != typeof(MandrillInboundMessageInfo))
+                {
+                    return;
+                }
+
+                for (var i = typeInfo.Properties.Count - 1; i >= 0; i--)
+                {
+                    var prop = typeInfo.Properties[i];
+                    var name = (prop.AttributeProvider as MemberInfo)?.Name;
+
+                    // a removed property is unmapped, so the reader skips its value without allocating it
+                    if ((name == nameof(MandrillInboundMessageInfo.RawMsg) && !parseOptions.IncludeRawMsg) ||
+                        (name == nameof(MandrillInboundMessageInfo.Attachments) && !parseOptions.IncludeAttachments) ||
+                        (name == nameof(MandrillInboundMessageInfo.Images) && !parseOptions.IncludeImages))
+                    {
+                        typeInfo.Properties.RemoveAt(i);
+                    }
+                    else if (parseOptions.MaxBodyChars is int maxChars &&
+                             (name == nameof(MandrillInboundMessageInfo.Html) || name == nameof(MandrillInboundMessageInfo.Text)))
+                    {
+                        prop.CustomConverter = new TruncatingStringConverter(maxChars);
+                    }
+                }
+            });
             return opts;
         }
 

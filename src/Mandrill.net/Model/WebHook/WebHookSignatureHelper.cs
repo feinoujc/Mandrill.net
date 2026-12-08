@@ -1,12 +1,16 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 namespace Mandrill.Model
 {
     public static class WebHookSignatureHelper
     {
+        private const int BufferSize = 16 * 1024;
+
         public static bool VerifyWebHookSignature(string signature, string key, string absoluteUri, IEnumerable<KeyValuePair<string, string>> formPost)
         {
             if (signature == null) throw new ArgumentNullException(nameof(signature));
@@ -14,21 +18,51 @@ namespace Mandrill.Model
             if (absoluteUri == null) throw new ArgumentNullException(nameof(absoluteUri));
             if (formPost == null) throw new ArgumentNullException(nameof(formPost));
 
-            var toSign = new StringBuilder();
-            toSign.Append(absoluteUri);
-            foreach (var group in formPost.GroupBy(x => x.Key).OrderBy(g => g.Key))
+            using (var hmac = IncrementalHash.CreateHMAC(HashAlgorithmName.SHA1, Encoding.UTF8.GetBytes(key)))
             {
-                toSign.Append(group.Key);
-                toSign.Append(string.Join(",", group.Select(x => x.Value)));
-            }
+                // Inbound payloads can be many MB, so hash in chunks rather than building the signed string.
+                var encoder = Encoding.UTF8.GetEncoder();
+                var buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
+                try
+                {
+                    Append(hmac, encoder, buffer, absoluteUri);
+                    foreach (var group in formPost.GroupBy(x => x.Key).OrderBy(g => g.Key))
+                    {
+                        Append(hmac, encoder, buffer, group.Key);
+                        var separator = string.Empty;
+                        foreach (var pair in group)
+                        {
+                            Append(hmac, encoder, buffer, separator);
+                            Append(hmac, encoder, buffer, pair.Value);
+                            separator = ",";
+                        }
+                    }
 
-            using (var hmac = new HMACSHA1(Encoding.UTF8.GetBytes(key)))
+                    Append(hmac, encoder, buffer, string.Empty, flush: true);
+                }
+                finally
+                {
+                    ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
+                }
+
+                var hash = Convert.ToBase64String(hmac.GetHashAndReset());
+
+                return CryptographicOperations.FixedTimeEquals(
+                    MemoryMarshal.AsBytes(signature.AsSpan()),
+                    MemoryMarshal.AsBytes(hash.AsSpan()));
+            }
+        }
+
+        private static void Append(IncrementalHash hmac, Encoder encoder, byte[] buffer, string value, bool flush = false)
+        {
+            var chars = value.AsSpan();
+            bool completed;
+            do
             {
-                var bytes = Encoding.UTF8.GetBytes(toSign.ToString());
-                var hash = Convert.ToBase64String(hmac.ComputeHash(bytes));
-
-                return signature == hash;
-            }
+                encoder.Convert(chars, buffer, flush, out var charsUsed, out var bytesUsed, out completed);
+                hmac.AppendData(buffer, 0, bytesUsed);
+                chars = chars.Slice(charsUsed);
+            } while (!chars.IsEmpty || !completed);
         }
 
         public static bool VerifyWebHookSignature(string signature, string key, Uri absoluteUri, IEnumerable<KeyValuePair<string, string>> formPost)
