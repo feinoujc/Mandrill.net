@@ -138,6 +138,31 @@ app.MapPost("/api/webhooks/mandrill", async (HttpRequest request) =>
 });
 ```
 
+### Handling large inbound webhooks
+
+Inbound events carry the raw MIME message, attachments and inline images, so one email can use a lot of memory. If you don't need those parts, leave them out while parsing. Verify the signature first, so that unsigned requests are never parsed:
+
+```cs
+var body = form["mandrill_events"].ToString();
+
+// the test request has no events and is not signed with your webhook key
+if (body == "[]")
+{
+    return Results.Accepted();
+}
+
+if (!WebHookSignatureHelper.VerifyWebHookSignature(signature, "WEBHOOK_SECRET_KEY_HERE", url,
+    form.ToDictionary(x => x.Key, x => x.Value.ToString())))
+{
+    return Results.Forbid();
+}
+
+var events = MandrillInboundEvent.ParseMandrillEvents(body,
+    MandrillInboundParseOptions.Lightweight with { MaxBodyChars = 100_000 });
+```
+
+`Lightweight` leaves `RawMsg` null and `Attachments` and `Images` empty. `MaxBodyChars` truncates `Html` and `Text`. You can also turn each part on or off with `IncludeRawMsg`, `IncludeAttachments` and `IncludeImages`.
+
 ## Building
 
 ```sh
