@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>Mandrill.net.Benchmarks</AssemblyName>
+    <RootNamespace>Benchmarks</RootNamespace>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="BenchmarkDotNet" Version="0.15.8" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Mandrill.net\Mandrill.net.csproj" />
+  </ItemGroup>
+
+  <!-- the same endpoints and payloads the ASP.NET integration tests use -->
+  <ItemGroup>
+    <Compile Include="..\..\tests\WebhookPayloads.cs" Link="WebhookPayloads.cs" />
+    <Compile Include="..\..\tests\WebhookTestHost.cs" Link="WebhookTestHost.cs" />
+  </ItemGroup>
+
+</Project>

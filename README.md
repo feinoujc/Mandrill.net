@@ -163,6 +163,57 @@ var events = MandrillInboundEvent.ParseMandrillEvents(body,
 
 `Lightweight` leaves `RawMsg` null and `Attachments` and `Images` empty. `MaxBodyChars` truncates `Html` and `Text`. You can also turn each part on or off with `IncludeRawMsg`, `IncludeAttachments` and `IncludeImages`.
 
+### Streaming webhooks straight from the request body
+
+The examples above call `ReadFormAsync`, which turns the whole post into strings (and stops at ASP.NET's 4 MB per-value form limit). `MandrillWebHook` instead reads the raw request body: it URL-decodes, hashes and deserializes in small chunks, so the form and the `mandrill_events` JSON are never built as strings. Don't call `ReadFormAsync` first.
+
+**Verify first, then parse** (unsigned input is never parsed). `EnableBuffering` keeps small bodies in memory and spills big ones to a temp file, so the body can be read twice:
+
+```cs
+app.MapPost("/api/webhooks/mandrill", async (HttpRequest request, CancellationToken ct) =>
+{
+    if (!request.Headers.TryGetValue(MandrillWebHook.SignatureHeader, out var signature))
+    {
+        return Results.Unauthorized();
+    }
+
+    request.EnableBuffering(bufferThreshold: 64 * 1024, bufferLimit: 100 * 1024 * 1024);
+
+    // the url must be the public one Mandrill posts to, including any query string (see the proxy note above)
+    var url = new Uri($"{request.Scheme}://{request.Host}{request.PathBase}{request.Path}{request.QueryString}");
+    var check = await MandrillWebHook.VerifySignatureAsync(request.Body, signature!, "WEBHOOK_SECRET_KEY_HERE", url, ct);
+
+    // Mandrill's test request is unsigned and carries "[]"
+    if (check.IsEmpty) return Results.Accepted();
+    if (!check.IsSignatureValid) return Results.Forbid();
+
+    request.Body.Position = 0;
+    await foreach (var inbound in MandrillWebHook.StreamInboundEventsAsync(
+        request.Body, MandrillInboundParseOptions.Lightweight with { MaxBodyChars = 100_000 }, ct))
+    {
+        // one event at a time; the batch is never held whole
+    }
+
+    return Results.Ok();
+});
+```
+
+**One pass**, when you don't want a temp file. The events are only returned if the signature matches, but an unsigned body is still parsed before it is rejected:
+
+```cs
+var result = await MandrillWebHook.ReadInboundEventsAsync(request.Body, signature!, "WEBHOOK_SECRET_KEY_HERE", url,
+    MandrillInboundParseOptions.Lightweight, ct);
+if (result.IsEmpty) return Results.Accepted();
+if (!result.IsSignatureValid) return Results.Forbid();
+foreach (var inbound in result.Events) { /* ... */ }
+```
+
+Message and sync events work the same way (`StreamMessageEventsAsync`, `ReadSyncEventsAsync`, and so on). Notes:
+
+- The request size is now limited by Kestrel's `MaxRequestBodySize` (30 MB by default; raise it for large inbound mail) instead of `FormOptions.ValueLengthLimit`.
+- The JSON reader still has to hold the largest single value (such as one attachment) while it reads it, even when `Lightweight` throws it away. Peak memory is about the size of the largest part of one email, not the whole post.
+- Signing needs the form fields in sorted order. Mandrill sends one field, so this always holds for real requests.
+
 ## Building
 
 ```sh

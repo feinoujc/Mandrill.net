@@ -11,6 +11,10 @@ namespace Mandrill.Model
     {
         private const int BufferSize = 16 * 1024;
 
+        /// <remarks>
+        /// This needs the form as strings. For large payloads, <see cref="MandrillWebHook.VerifySignatureAsync"/> verifies
+        /// straight from the request body stream.
+        /// </remarks>
         public static bool VerifyWebHookSignature(string signature, string key, string absoluteUri, IEnumerable<KeyValuePair<string, string>> formPost)
         {
             if (signature == null) throw new ArgumentNullException(nameof(signature));
@@ -47,11 +51,14 @@ namespace Mandrill.Model
 
                 var hash = Convert.ToBase64String(hmac.GetHashAndReset());
 
-                return CryptographicOperations.FixedTimeEquals(
-                    MemoryMarshal.AsBytes(signature.AsSpan()),
-                    MemoryMarshal.AsBytes(hash.AsSpan()));
+                return SignatureEquals(signature, hash);
             }
         }
+
+        internal static bool SignatureEquals(string signature, string expectedBase64)
+            => CryptographicOperations.FixedTimeEquals(
+                MemoryMarshal.AsBytes(signature.AsSpan()),
+                MemoryMarshal.AsBytes(expectedBase64.AsSpan()));
 
         private static void Append(IncrementalHash hmac, Encoder encoder, byte[] buffer, string value, bool flush = false)
         {
