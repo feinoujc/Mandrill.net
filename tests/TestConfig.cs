@@ -25,6 +25,8 @@ namespace Tests
 
         public static string FromEmail => "mandrill.net@" + SendingDomain;
 
+        public static string Recipient(string name) => name + "@" + SendingDomain;
+
         public static string InboundWebhook =>
             Get("Mandrill:InboundWebhook", "MANDRILL_INBOUND_WEBHOOK") ?? DefaultWebhook;
 

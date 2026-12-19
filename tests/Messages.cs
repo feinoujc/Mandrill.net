@@ -19,6 +19,11 @@ namespace Tests
         protected string ApiKey => fixture.ApiKey;
         public string FromEmail => fixture.FromEmail;
 
+        // Test API keys only allow recipients on the verified sending domain.
+        public string Test1Email => TestConfig.Recipient("test1");
+        public string Test2Email => TestConfig.Recipient("test2");
+        public string RecipientEmail => TestConfig.Recipient("recipient.email");
+
         public virtual ValueTask InitializeAsync() => ValueTask.CompletedTask;
         public virtual ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
@@ -129,7 +134,7 @@ namespace Tests
             [Fact]
             public async Task Can_retrieve_info()
             {
-                var results = await Api.Messages.SearchAsync("email:mandrilldotnet.org", cancellationToken: TestContext.Current.CancellationToken);
+                var results = await Api.Messages.SearchAsync($"email:{TestConfig.SendingDomain}", cancellationToken: TestContext.Current.CancellationToken);
 
                 //the api doesn't return results immediately, it may return no results
                 var found = results.OrderBy(x => x.Ts).FirstOrDefault();
@@ -180,11 +185,11 @@ namespace Tests
             [Fact]
             public async Task Can_parse_raw_message()
             {
-                var rawMessage = $"From: {FromEmail}\nTo: recipient.email@mandrilldotnet.org\nSubject: Some Subject\n\nSome content.";
+                var rawMessage = $"From: {FromEmail}\nTo: {RecipientEmail}\nSubject: Some Subject\n\nSome content.";
                 var result = await Api.Messages.ParseAsync(rawMessage, TestContext.Current.CancellationToken);
                 Assert.NotNull(result);
                 Assert.Equal(FromEmail, result.FromEmail);
-                Assert.Equal("recipient.email@mandrilldotnet.org", result.To[0].Email);
+                Assert.Equal(RecipientEmail, result.To[0].Email);
                 Assert.Equal("Some Subject", result.Subject);
                 Assert.Equal("Some content.", result.Text);
             }
@@ -265,7 +270,7 @@ To: Mr Smith
             [Fact]
             public async Task Can_search_all_params()
             {
-                var results = await Api.Messages.SearchAsync("email:mandrilldotnet.org",
+                var results = await Api.Messages.SearchAsync($"email:{TestConfig.SendingDomain}",
                     DateOnly.FromDateTime(DateTime.Today.AddDays(-1)),
                     DateOnly.FromDateTime(DateTime.Today.AddDays(1)),
                     new string[0],
@@ -290,7 +295,7 @@ To: Mr Smith
             [Fact]
             public async Task Can_search_query()
             {
-                var results = await Api.Messages.SearchAsync("email:mandrilldotnet.org", limit: 1, cancellationToken: TestContext.Current.CancellationToken);
+                var results = await Api.Messages.SearchAsync($"email:{TestConfig.SendingDomain}", limit: 1, cancellationToken: TestContext.Current.CancellationToken);
 
                 //the api doesn't return results immediately, it may return no results
                 Assert.True(results.Count <= 1);
@@ -316,7 +321,7 @@ To: Mr Smith
             [Fact]
             public async Task Can_search_all_params()
             {
-                var results = await Api.Messages.SearchTimeSeriesAsync("email:mandrilldotnet.org",
+                var results = await Api.Messages.SearchTimeSeriesAsync($"email:{TestConfig.SendingDomain}",
                     DateOnly.FromDateTime(DateTime.Today.AddDays(-1)),
                     DateOnly.FromDateTime(DateTime.Today.AddDays(1)),
                     new string[0],
@@ -367,8 +372,8 @@ To: Mr Smith
                     Tags = new List<string>() { "test-send", "mandrill-net" },
                     To = new List<MandrillMailAddress>()
                     {
-                        new MandrillMailAddress("test1@mandrilldotnet.org"),
-                        new MandrillMailAddress("test2@mandrilldotnet.org", "A test")
+                        new MandrillMailAddress(Test1Email),
+                        new MandrillMailAddress(Test2Email, "A test")
                     },
                     Text = "This is a test",
                     Html = @"<html>
@@ -402,7 +407,7 @@ To: Mr Smith
                     Tags = new List<string>() { "test-send-invalid" },
                     To = new List<MandrillMailAddress>()
                     {
-                        new MandrillMailAddress("test1@mandrilldotnet.org")
+                        new MandrillMailAddress(Test1Email)
                     },
                     Text = "This is a test",
                     Subaccount = invalidSubaccount
@@ -424,7 +429,7 @@ To: Mr Smith
                     Tags = new List<string> { "test-send", "mandrill-net" },
                     To = new List<MandrillMailAddress>()
                     {
-                        new MandrillMailAddress("test1@mandrilldotnet.org")
+                        new MandrillMailAddress(Test1Email)
                     },
                     Text = "This is a test",
                 };
@@ -451,7 +456,7 @@ To: Mr Smith
                     Tags = new List<string>() { "test-send", "mandrill-net" },
                     To = new List<MandrillMailAddress>()
                     {
-                        new MandrillMailAddress("test1@mandrilldotnet.org")
+                        new MandrillMailAddress(Test1Email)
                     },
                     Text = "This is a test",
                 };
@@ -460,7 +465,7 @@ To: Mr Smith
                 var result = await Api.Messages.SendAsync(message, sendAtUtc: sendAtUtc, cancellationToken: TestContext.Current.CancellationToken);
 
                 Assert.Single(result);
-                Assert.Equal("test1@mandrilldotnet.org", result[0].Email);
+                Assert.Equal(Test1Email, result[0].Email);
                 Assert.Equal(MandrillSendMessageResponseStatus.Scheduled, result[0].Status);
             }
 
@@ -486,10 +491,10 @@ To: Mr Smith
             [Fact]
             public async Task Can_send_raw_message()
             {
-                var rawMessage = $"From: {FromEmail}\nTo: recipient.email@mandrilldotnet.org\nSubject: Some Subject\n\nSome content.";
+                var rawMessage = $"From: {FromEmail}\nTo: {RecipientEmail}\nSubject: Some Subject\n\nSome content.";
                 var fromEmail = FromEmail;
                 var fromName = "From Name";
-                var to = new[] { "recipient.email@mandrilldotnet.org" };
+                var to = new[] { RecipientEmail };
                 bool async = false;
                 string ipPool = "Main Pool";
                 DateTime? sendAt = null;
@@ -526,14 +531,14 @@ To: Mr Smith
                     Tags = new List<string>() { "test-send-template", "mandrill-net" },
                     To = new List<MandrillMailAddress>()
                     {
-                        new MandrillMailAddress("test1@mandrilldotnet.org", "Test1 User"),
-                        new MandrillMailAddress("test2@mandrilldotnet.org", "Test2 User")
+                        new MandrillMailAddress(Test1Email, "Test1 User"),
+                        new MandrillMailAddress(Test2Email, "Test2 User")
                     },
                 };
 
                 message.AddGlobalMergeVars("ORDERDATE", string.Format("{0:d}", DateTime.UtcNow));
-                message.AddRcptMergeVars("test1@mandrilldotnet.org", "INVOICEDETAILS", "invoice for test1@mandrilldotnet.org");
-                message.AddRcptMergeVars("test2@mandrilldotnet.org", "INVOICEDETAILS", "invoice for test2@mandrilldotnet.org");
+                message.AddRcptMergeVars(Test1Email, "INVOICEDETAILS", $"invoice for {Test1Email}");
+                message.AddRcptMergeVars(Test2Email, "INVOICEDETAILS", $"invoice for {Test2Email}");
 
                 var result = await Api.Messages.SendTemplateAsync(message, TestTemplateName, cancellationToken: TestContext.Current.CancellationToken);
 
@@ -585,8 +590,8 @@ To: Mr Smith
                     MergeLanguage = MandrillMessageMergeLanguage.Handlebars,
                     To = new List<MandrillMailAddress>()
                     {
-                        new MandrillMailAddress("test1@mandrilldotnet.org", "Test1 User"),
-                        new MandrillMailAddress("test2@mandrilldotnet.org", "Test2 User")
+                        new MandrillMailAddress(Test1Email, "Test1 User"),
+                        new MandrillMailAddress(Test2Email, "Test2 User")
                     },
                 };
 
@@ -640,8 +645,8 @@ To: Mr Smith
                 };
 
                 message.AddGlobalMergeVars("ORDERDATE", DateTime.UtcNow.ToString("d"));
-                message.AddRcptMergeVars("test1@mandrilldotnet.org", "PRODUCTS", data1);
-                message.AddRcptMergeVars("test2@mandrilldotnet.org", "PRODUCTS", data2);
+                message.AddRcptMergeVars(Test1Email, "PRODUCTS", data1);
+                message.AddRcptMergeVars(Test2Email, "PRODUCTS", data2);
 
                 var result = await Api.Messages.SendTemplateAsync(message, TestTemplateName, cancellationToken: TestContext.Current.CancellationToken);
 
@@ -660,8 +665,8 @@ To: Mr Smith
                     MergeLanguage = MandrillMessageMergeLanguage.Handlebars,
                     To = new List<MandrillMailAddress>()
                     {
-                        new MandrillMailAddress("test1@mandrilldotnet.org", "Test1 User"),
-                        new MandrillMailAddress("test2@mandrilldotnet.org", "Test2 User")
+                        new MandrillMailAddress(Test1Email, "Test1 User"),
+                        new MandrillMailAddress(Test2Email, "Test2 User")
                     },
                 };
 
@@ -715,8 +720,8 @@ To: Mr Smith
                 };
 
                 message.AddGlobalMergeVars("ORDERDATE", DateTime.UtcNow.ToString("d"));
-                message.AddRcptMergeVars("test1@mandrilldotnet.org", "PRODUCTS", data1);
-                message.AddRcptMergeVars("test2@mandrilldotnet.org", "PRODUCTS", data2);
+                message.AddRcptMergeVars(Test1Email, "PRODUCTS", data1);
+                message.AddRcptMergeVars(Test2Email, "PRODUCTS", data2);
 
                 var result = await Api.Messages.SendTemplateAsync(message, TestTemplateName, cancellationToken: TestContext.Current.CancellationToken);
 
@@ -737,8 +742,8 @@ To: Mr Smith
                     MergeLanguage = MandrillMessageMergeLanguage.Handlebars,
                     To = new List<MandrillMailAddress>()
                     {
-                        new MandrillMailAddress("test1@mandrilldotnet.org", "Test1 User"),
-                        new MandrillMailAddress("test2@mandrilldotnet.org", "Test2 User")
+                        new MandrillMailAddress(Test1Email, "Test1 User"),
+                        new MandrillMailAddress(Test2Email, "Test2 User")
                     },
                 };
 
