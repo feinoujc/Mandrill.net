@@ -1,7 +1,6 @@
 using System.Threading.Tasks;
 using Mandrill;
 using Mandrill.Extensions.DependencyInjection;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Xunit;
@@ -14,6 +13,7 @@ namespace Tests
 
         public IMandrillApi Api => _services.GetRequiredService<IMandrillApi>();
         public string ApiKey { get; private set; }
+        public string FromEmail => TestConfig.FromEmail;
 
         public ValueTask InitializeAsync()
         {
@@ -33,12 +33,7 @@ namespace Tests
 
         private static string ResolveApiKey()
         {
-            var config = new ConfigurationBuilder()
-                .AddUserSecrets<MandrillFixture>(optional: true)
-                .AddEnvironmentVariables()
-                .Build();
-
-            var apiKey = config["Mandrill:ApiKey"] ?? config["MANDRILL_API_KEY"];
+            var apiKey = TestConfig.ApiKey;
 
             if (string.IsNullOrEmpty(apiKey))
             {

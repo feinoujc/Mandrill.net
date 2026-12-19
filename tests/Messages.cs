@@ -17,7 +17,7 @@ namespace Tests
         protected IMandrillApi Api => fixture.Api;
         protected ITestOutputHelper Output => output;
         protected string ApiKey => fixture.ApiKey;
-        public string FromEmail => "mandrill.net@" + (Environment.GetEnvironmentVariable("MANDRILL_SENDING_DOMAIN") ?? "test.mandrillapp.com");
+        public string FromEmail => fixture.FromEmail;
 
         public virtual ValueTask InitializeAsync() => ValueTask.CompletedTask;
         public virtual ValueTask DisposeAsync() => ValueTask.CompletedTask;

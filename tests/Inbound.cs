@@ -79,7 +79,7 @@ namespace Tests
 
             public Routes(MandrillFixture fixture, ITestOutputHelper output) : base(fixture, output)
             {
-                var configuredWebHook = Environment.GetEnvironmentVariable("MANDRILL_INBOUND_WEBHOOK") ?? "https://httpbin.org/status/200";
+                var configuredWebHook = TestConfig.InboundWebhook;
 
                 WebhookUri = new UriBuilder(configuredWebHook) { Query = "id=" + Guid.NewGuid().ToString("N") }.Uri;
             }

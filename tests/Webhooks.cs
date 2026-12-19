@@ -13,7 +13,7 @@ namespace Tests
     {
         protected IMandrillApi Api => fixture.Api;
         protected ITestOutputHelper Output => output;
-        protected Uri WebhookUri { get; set; } = new Uri(Environment.GetEnvironmentVariable("MANDRILL_OUTBOUND_WEBHOOK") ?? "https://httpbin.org/status/200");
+        protected Uri WebhookUri { get; set; } = new Uri(TestConfig.OutboundWebhook);
         private HashSet<int> _added = new();
 
         public virtual ValueTask InitializeAsync() => ValueTask.CompletedTask;

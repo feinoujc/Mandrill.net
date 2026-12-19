@@ -175,8 +175,15 @@ dotnet build
 
 **In order for the email from address to match your allowed sending domains, you can set MANDRILL_SENDING_DOMAIN to match your account.**
 
+Settings are read from [user secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets) first, then environment variables (see `tests/TestConfig.cs`):
+
 ```sh
-# include MANDRILL_API_KEY and MANDRILL_SENDING_DOMAIN in your env. For example:
+dotnet user-secrets set Mandrill:ApiKey xxxxxxxxx --project tests
+dotnet user-secrets set Mandrill:SendingDomain acme.com --project tests
+```
+
+```sh
+# or include MANDRILL_API_KEY and MANDRILL_SENDING_DOMAIN in your env. For example:
 # MANDRILL_API_KEY=xxxxxxxxx MANDRILL_SENDING_DOMAIN=acme.com dotnet test --project tests
 dotnet test --project tests
 ```
