@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -36,7 +37,7 @@ namespace Mandrill
                         Message = message,
                         Async = async,
                         IpPool = ipPool,
-                        SendAt = sendAtUtc?.ToString(SendAtDateFormat)
+                        SendAt = sendAtUtc?.ToString(SendAtDateFormat, CultureInfo.InvariantCulture)
                     }, cancellationToken);
         }
 
@@ -62,7 +63,7 @@ namespace Mandrill
                         TemplateContent = templateContent?.ToList(),
                         Async = async,
                         IpPool = ipPool,
-                        SendAt = sendAtUtc?.ToString(SendAtDateFormat)
+                        SendAt = sendAtUtc?.ToString(SendAtDateFormat, CultureInfo.InvariantCulture)
                     }, cancellationToken);
         }
 
@@ -71,6 +72,12 @@ namespace Mandrill
             string? ipPool = null, DateTime? sendAtUtc = null, string? returnPathDomain = null, CancellationToken cancellationToken = default)
         {
             if (rawMessage == null) throw new ArgumentNullException(nameof(rawMessage));
+
+            if (sendAtUtc != null && sendAtUtc.Value.Kind != DateTimeKind.Utc)
+            {
+                throw new ArgumentException("date must be in utc", nameof(sendAtUtc));
+            }
+
             return
                 MandrillApi.PostAsync<MandrillSendRawMessageRequest, IList<MandrillSendMessageResponse>>(
                     "messages/send-raw",
@@ -82,7 +89,7 @@ namespace Mandrill
                         To = to?.ToList(),
                         Async = async,
                         IpPool = ipPool,
-                        SendAt = sendAtUtc?.ToString(SendAtDateFormat),
+                        SendAt = sendAtUtc?.ToString(SendAtDateFormat, CultureInfo.InvariantCulture),
                         ReturnPathDomain = returnPathDomain
                     }, cancellationToken);
         }
@@ -173,7 +180,7 @@ namespace Mandrill
                     new MandrillScheduleRequest
                     {
                         Id = id,
-                        SendAt = sendAtUtc.ToString(SendAtDateFormat)
+                        SendAt = sendAtUtc.ToString(SendAtDateFormat, CultureInfo.InvariantCulture)
                     }, cancellationToken);
         }
 
@@ -232,7 +239,7 @@ namespace Mandrill
                     Message = message,
                     Async = async,
                     IpPool = ipPool,
-                    SendAt = sendAtUtc?.ToString(SendAtDateFormat)
+                    SendAt = sendAtUtc?.ToString(SendAtDateFormat, CultureInfo.InvariantCulture)
                 }, cancellationToken);
         }
     }
