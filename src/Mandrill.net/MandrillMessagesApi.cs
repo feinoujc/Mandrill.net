@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -36,7 +37,7 @@ namespace Mandrill
                         Message = message,
                         Async = async,
                         IpPool = ipPool,
-                        SendAt = sendAtUtc?.ToString(SendAtDateFormat)
+                        SendAt = sendAtUtc?.ToString(SendAtDateFormat, CultureInfo.InvariantCulture)
                     }, cancellationToken);
         }
 
@@ -62,7 +63,7 @@ namespace Mandrill
                         TemplateContent = templateContent?.ToList(),
                         Async = async,
                         IpPool = ipPool,
-                        SendAt = sendAtUtc?.ToString(SendAtDateFormat)
+                        SendAt = sendAtUtc?.ToString(SendAtDateFormat, CultureInfo.InvariantCulture)
                     }, cancellationToken);
         }
 
@@ -82,7 +83,7 @@ namespace Mandrill
                         To = to?.ToList(),
                         Async = async,
                         IpPool = ipPool,
-                        SendAt = sendAtUtc?.ToString(SendAtDateFormat),
+                        SendAt = sendAtUtc?.ToString(SendAtDateFormat, CultureInfo.InvariantCulture),
                         ReturnPathDomain = returnPathDomain
                     }, cancellationToken);
         }
@@ -173,7 +174,7 @@ namespace Mandrill
                     new MandrillScheduleRequest
                     {
                         Id = id,
-                        SendAt = sendAtUtc.ToString(SendAtDateFormat)
+                        SendAt = sendAtUtc.ToString(SendAtDateFormat, CultureInfo.InvariantCulture)
                     }, cancellationToken);
         }
 
@@ -232,7 +233,7 @@ namespace Mandrill
                     Message = message,
                     Async = async,
                     IpPool = ipPool,
-                    SendAt = sendAtUtc?.ToString(SendAtDateFormat)
+                    SendAt = sendAtUtc?.ToString(SendAtDateFormat, CultureInfo.InvariantCulture)
                 }, cancellationToken);
         }
     }
