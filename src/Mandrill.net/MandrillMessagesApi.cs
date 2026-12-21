@@ -72,6 +72,12 @@ namespace Mandrill
             string? ipPool = null, DateTime? sendAtUtc = null, string? returnPathDomain = null, CancellationToken cancellationToken = default)
         {
             if (rawMessage == null) throw new ArgumentNullException(nameof(rawMessage));
+
+            if (sendAtUtc != null && sendAtUtc.Value.Kind != DateTimeKind.Utc)
+            {
+                throw new ArgumentException("date must be in utc", nameof(sendAtUtc));
+            }
+
             return
                 MandrillApi.PostAsync<MandrillSendRawMessageRequest, IList<MandrillSendMessageResponse>>(
                     "messages/send-raw",

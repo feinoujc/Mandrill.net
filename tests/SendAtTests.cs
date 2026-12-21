@@ -56,6 +56,18 @@ namespace Tests
             }
         }
 
+        [Theory]
+        [InlineData(DateTimeKind.Local)]
+        [InlineData(DateTimeKind.Unspecified)]
+        public async Task SendRaw_rejects_non_utc_send_at(DateTimeKind kind)
+        {
+            using var api = new MandrillApi("key", new HttpClient(new CapturingHandler()));
+            var sendAt = DateTime.SpecifyKind(SendAt, kind);
+
+            await Assert.ThrowsAsync<ArgumentException>(() =>
+                api.Messages.SendRawAsync("raw", sendAtUtc: sendAt, cancellationToken: TestContext.Current.CancellationToken));
+        }
+
         private sealed class CapturingHandler : HttpMessageHandler
         {
             public string Body { get; set; }
